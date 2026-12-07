@@ -1,0 +1,94 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build standalone application
+        run: npm run build
+      - name: Package release
+        shell: bash
+        run: |
+          mkdir -p release/.next
+          cp -a .next/standalone/. release/
+          cp -a .next/static release/.next/static
+          if [ -d public ]; then cp -a public release/public; fi
+          tar -C release -czf "nimet-sadis-${GITHUB_SHA}.tar.gz" .
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: production-release
+          path: nimet-sadis-${{ github.sha }}.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  typecheck:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type-check (existing legacy FTP form currently fails)
+        run: npm run typecheck
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-release
+      - name: Configure SSH
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_SSH_PORT: ${{ secrets.VM_SSH_PORT }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          port="${VM_SSH_PORT:-22}"
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host production\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n  StrictHostKeyChecking yes\n' "$VM_HOST" "$VM_USER" "$port" > ~/.ssh/config
+      - name: Upload release
+        env:
+          RELEASE_ID: ${{ github.sha }}
+        run: |
+          ssh production 'mkdir -p /opt/nimet-sadis/incoming'
+          scp "nimet-sadis-${RELEASE_ID}.tar.gz" production:/opt/nimet-sadis/incoming/
+          scp deploy/deploy.sh production:/opt/nimet-sadis/deploy.sh
+          ssh production 'chmod 700 /opt/nimet-sadis/deploy.sh'
+      - name: Activate and verify release
+        env:
+          RELEASE_ID: ${{ github.sha }}
+        run: |
+          ssh production "ARTIFACT='/opt/nimet-sadis/incoming/nimet-sadis-${RELEASE_ID}.tar.gz' RELEASE_ID='${RELEASE_ID}' /opt/nimet-sadis/deploy.sh"

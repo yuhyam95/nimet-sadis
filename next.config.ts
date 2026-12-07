@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -27,19 +29,6 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: '2mb',
     },
-  },
-
-
-  async headers() {
-    return [
-      {
-        source: "/(.*)", // Apply to all routes
-        headers: [
-          { key: "X-Forwarded-Proto", value: "https" },
-          { key: "X-Forwarded-Host", value: "sadis.nimet.gov.ng" },
-        ],
-      },
-    ];
   },
 };
 

@@ -23,6 +23,7 @@ ui-debug.log
 
 # Next.js
 /.next/
+/.next-verify/
 /out/
 next-env.d.ts
 

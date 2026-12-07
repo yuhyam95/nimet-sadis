@@ -21,20 +21,13 @@ export async function GET(req: NextRequest) {
   }
 
   console.log('=== SSO LOGIN ROUTE HIT ===');
-  console.log('Request URL:', req.url);
   console.log('Request method:', req.method);
-  
-  // Log all search params
-  console.log('All search params:');
   const searchParams = req.nextUrl.searchParams;
-  for (const [key, value] of searchParams.entries()) {
-    console.log(`${key}: ${value}`);
-  }
   
   const ssoToken = searchParams.get('token');
   const noMenu = searchParams.get('nomenu'); // Still read nomenu to decide whether to add hideHeader to redirect
 
-  console.log('SSO token received:', ssoToken);
+  console.log('SSO token received:', Boolean(ssoToken));
   console.log('nomenu parameter:', noMenu);
 
   if (!ssoToken) {
@@ -50,7 +43,7 @@ export async function GET(req: NextRequest) {
   try {
     console.log('About to call external API...');
     // Call the external API to validate the token (POST with JSON body)
-    const apiUrl = 'https://edms.nimet.gov.ng/api/sadis/checkuser';
+    const apiUrl = process.env.SSO_CHECK_USER_URL || 'https://edms.nimet.gov.ng/api/sadis/checkuser';
     console.log('API URL:', apiUrl);
     // Remove encryption: Pass token directly
     //console.log('Request body:', JSON.stringify({ dataencrypted: ssoToken }));
@@ -62,7 +55,6 @@ export async function GET(req: NextRequest) {
     });
     console.log('SSO API response status:', response.status, response.statusText);
     const responseText = await response.text();
-    console.log('SSO API raw response:', responseText);
     if (!response.ok) {
       console.error('API request failed:', response.status, response.statusText);
       // Check for X-Forwarded-Host first, then host, then request host
@@ -74,7 +66,6 @@ export async function GET(req: NextRequest) {
     }
 
     const data: ApiResponse = JSON.parse(responseText);
-    console.log('SSO API parsed response:', data);
     
     if (!data.IsSuccess) {
       console.error('API returned IsSuccess: false, Message:', data.Message);

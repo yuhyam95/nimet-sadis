@@ -462,7 +462,7 @@ export async function loginAction(formData: FormData): Promise<{ success: boolea
   const username = formData.get('username') as string;
   const password = formData.get('password') as string;
 
-  const url = `https://edms.nimet.gov.ng/api/sadis/verifyuser`;
+  const url = process.env.SSO_VERIFY_USER_URL || 'https://edms.nimet.gov.ng/api/sadis/verifyuser';
   const fetchOptions = {
     method: 'POST',
     headers: {
@@ -486,7 +486,6 @@ export async function loginAction(formData: FormData): Promise<{ success: boolea
     console.log('Login: Response status', response.status);
 
     const rawText = await response.text();
-    console.log('Login: Raw response text:', rawText);
 
     let data;
     try {
@@ -495,8 +494,6 @@ export async function loginAction(formData: FormData): Promise<{ success: boolea
       console.error('Login: Failed to parse JSON:', jsonErr);
       return { success: false, message: "Invalid response from authentication server." };
     }
-
-    console.log('External login API response:', data);
 
     if (!data.IsSuccess) {
       console.error('Login failed: ', data.Message);

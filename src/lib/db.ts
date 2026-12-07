@@ -3,26 +3,23 @@ import { MongoClient, Db, ServerApiVersion } from 'mongodb';
 import type { UserDocument } from '@/types';
 import bcrypt from 'bcryptjs';
 
-const MONGODB_URI = process.env.MONGODB_URI;
 const DB_NAME = process.env.DB_NAME || 'nimet_sadis_db'; // You can set a default DB name or use an env var
-
-if (!MONGODB_URI) {
-  throw new Error(
-    'Please define the MONGODB_URI environment variable inside .env.local'
-  );
-}
 
 let cachedClient: MongoClient | null = null;
 let cachedDb: Db | null = null;
 
 async function setupInitialUser(db: Db) {
+    const initialPassword = process.env.INITIAL_ADMIN_PASSWORD;
+    if (!initialPassword) {
+        return;
+    }
+
     const usersCollection = db.collection<UserDocument>('users');
     const userCount = await usersCollection.countDocuments();
 
     if (userCount === 0) {
         console.log("No users found. Creating default admin user...");
-        const defaultPassword = "password123"; // Simple password for initial setup
-        const hashedPassword = await bcrypt.hash(defaultPassword, 10);
+        const hashedPassword = await bcrypt.hash(initialPassword, 12);
 
         const defaultAdmin: UserDocument = {
             username: 'admin',
@@ -38,8 +35,7 @@ async function setupInitialUser(db: Db) {
         console.log("==========================================");
         console.log("Default admin user created successfully.");
         console.log(`Username: ${defaultAdmin.username}`);
-        console.log(`Password: ${defaultPassword}`);
-        console.log("Please change this password after initial login.");
+        console.log("The one-time INITIAL_ADMIN_PASSWORD should now be removed from the environment.");
         console.log("==========================================");
     }
 }
@@ -58,7 +54,12 @@ export async function connectToDatabase(): Promise<{ client: MongoClient, db: Db
     }
   }
 
-  const client = new MongoClient(MONGODB_URI, {
+  const mongodbUri = process.env.MONGODB_URI;
+  if (!mongodbUri) {
+    throw new Error('MONGODB_URI is not configured');
+  }
+
+  const client = new MongoClient(mongodbUri, {
     serverApi: {
       version: ServerApiVersion.v1,
       strict: true,
