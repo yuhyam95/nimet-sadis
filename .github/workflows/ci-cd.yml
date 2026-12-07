@@ -43,7 +43,6 @@ jobs:
 
   typecheck:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,12 +50,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Type-check (existing legacy FTP form currently fails)
+      - name: Type-check
         run: npm run typecheck
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, typecheck]
     runs-on: ubuntu-latest
     environment: production
     steps:
